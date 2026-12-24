@@ -29,6 +29,7 @@ llm-logs:
 
 wiki-up:
 	docker network inspect infra_shared_backend >/dev/null 2>&1 || docker network create infra_shared_backend
+	docker network inspect infra_frontend_edge >/dev/null 2>&1 || docker network create --internal infra_frontend_edge
 	docker compose --env-file compose/env/wiki.env.example -f compose/projects/wiki/compose.yml -f compose/projects/wiki/compose.dev.yml up -d
 
 wiki-down:

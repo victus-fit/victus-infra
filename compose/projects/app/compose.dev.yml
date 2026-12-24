@@ -29,6 +29,12 @@ services:
       - "${BACKEND_BIND_IP:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
 
   frontend:
+    environment:
+      VITE_API_BASE_URL: ${APP_PUBLIC_ORIGIN:-http://localhost:8000}
+      VITE_AUTH_BASE_URL: ${APP_PUBLIC_ORIGIN:-http://localhost:8000}
+      VITE_ALLOWED_HOSTS: ${VITE_ALLOWED_HOSTS:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"]
     ports:
       - "${FRONTEND_BIND_IP:-127.0.0.1}:${FRONTEND_PORT:-5173}:5173"
 

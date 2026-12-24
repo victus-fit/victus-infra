@@ -53,3 +53,10 @@
       - item.rc == 0
     fail_msg: "Missing required Docker network: {{ item.item }}. Create it before deploy."
   loop: "{{ deploy_preflight_networks.results | default([]) }}"
+
+- name: Verify frontend network is internal
+  ansible.builtin.command:
+    cmd: docker network inspect --format '{{ "{{" }}.Internal{{ "}}" }}' infra_frontend_edge
+  register: frontend_network_internal
+  changed_when: false
+  failed_when: frontend_network_internal.stdout | trim != 'true'
