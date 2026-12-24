@@ -16,3 +16,17 @@ services:
       - "${PHOENIX_BIND_IP:-127.0.0.1}:${PHOENIX_PORT:-6006}:6006"
     volumes:
       - /srv/data/app/phoenix:/mnt/data
+
+
+  frontend:
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64

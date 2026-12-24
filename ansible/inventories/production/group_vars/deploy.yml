@@ -1,5 +1,6 @@
 shared_docker_networks:
   - infra_shared_backend
+  - infra_frontend_edge
 
 deploy:
   core:
