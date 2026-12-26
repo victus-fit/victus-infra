@@ -39,6 +39,16 @@
       - "'alloy.service' in ansible_facts.services"
     fail_msg: "Alloy service missing on host. Run baseline runtime preparation in server-bootstrap first."
 
+- name: Inspect dedicated frontend network
+  ansible.builtin.command: docker network inspect infra_frontend_edge
+  register: frontend_network_probe
+  changed_when: false
+  failed_when: false
+
+- name: Create dedicated internal frontend network when missing
+  ansible.builtin.command: docker network create --internal infra_frontend_edge
+  when: frontend_network_probe.rc != 0
+
 - name: Check shared Docker networks exist
   ansible.builtin.command:
     cmd: docker network inspect {{ item }}

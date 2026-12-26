@@ -28,7 +28,7 @@ services:
     ports:
       - "${BACKEND_BIND_IP:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
 
-  frontend:
+  frontend-static:
     environment:
       VITE_API_BASE_URL: ${APP_PUBLIC_ORIGIN:-http://localhost:8000}
       VITE_AUTH_BASE_URL: ${APP_PUBLIC_ORIGIN:-http://localhost:8000}

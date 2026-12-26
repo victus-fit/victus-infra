@@ -77,9 +77,10 @@
     cmd: docker compose --env-file {{ deploy_stack.env_path }} {{ deploy_app_compose_args }} config
   changed_when: false
 
+# Keep stopped forensic containers until explicit incident-response cleanup.
 - name: Deploy application stack
   ansible.builtin.command:
-    cmd: docker compose --env-file {{ deploy_stack.env_path }} {{ deploy_app_compose_args }} up -d --remove-orphans
+    cmd: docker compose --env-file {{ deploy_stack.env_path }} {{ deploy_app_compose_args }} up -d
   register: deploy_app_up
   changed_when: >-
     'Started' in deploy_app_up.stdout or
