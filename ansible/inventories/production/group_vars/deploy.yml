@@ -185,7 +185,7 @@ deploy:
       - qdrant
       - phoenix
       - backend
-      - frontend
+      - frontend-static
       - agent-db-upgrade
       - agent-langgraph-setup
       - rag
@@ -197,7 +197,7 @@ deploy:
       - victus-qdrant
       - victus-phoenix
       - victus-backend
-      - victus-frontend
+      - victus-frontend-static
       - victus-rag
       - victus-agent-chat
       - victus-agent-mcp

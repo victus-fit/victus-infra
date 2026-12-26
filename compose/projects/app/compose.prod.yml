@@ -18,7 +18,8 @@ services:
       - /srv/data/app/phoenix:/mnt/data
 
 
-  frontend:
+  frontend-static:
+    image: ghcr.io/victus-fit/victus-frontend@sha256:a1dc814272b4e1909458e7de58a42935534f0dccddb4ac95fa5e21ea6f2abade
     user: "101:101"
     read_only: true
     tmpfs:

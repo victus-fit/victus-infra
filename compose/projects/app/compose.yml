@@ -92,9 +92,9 @@ services:
       - app_backend
       - shared_backend
 
-  frontend:
+  frontend-static:
     image: ${VICTUS_FRONTEND_IMAGE:?VICTUS_FRONTEND_IMAGE is required}
-    container_name: victus-frontend
+    container_name: victus-frontend-static
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
@@ -102,7 +102,9 @@ services:
       timeout: 5s
       retries: 12
     networks:
-      - frontend_edge
+      frontend_edge:
+        aliases:
+          - frontend
 
   agent-db-upgrade:
     image: ${VICTUS_AGENT_IMAGE:?VICTUS_AGENT_IMAGE is required}
