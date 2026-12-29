@@ -65,6 +65,7 @@ services:
     env_file:
       - ${APP_RUNTIME_ENV_FILE:-.env}
     environment:
+      OPENROUTER_API_KEY: ""
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${APP_DATABASE_URL:?APP_DATABASE_URL is required}
       POSTGRES_HOST: app-postgres
@@ -113,6 +114,7 @@ services:
     env_file:
       - ${APP_RUNTIME_ENV_FILE:-.env}
     environment:
+      OPENROUTER_API_KEY: ""
       DATABASE_URL: ${AGENT_DATABASE_URL:?AGENT_DATABASE_URL is required}
     command: ["uv", "run", "--no-sync", "python", "-c", "from adapters.cli import main; raise SystemExit(main())", "db-upgrade"]
     depends_on:
@@ -128,6 +130,7 @@ services:
     env_file:
       - ${APP_RUNTIME_ENV_FILE:-.env}
     environment:
+      OPENROUTER_API_KEY: ""
       DATABASE_URL: ${AGENT_DATABASE_URL:?AGENT_DATABASE_URL is required}
     command: ["uv", "run", "--no-sync", "python", "-m", "adapters.cli", "langgraph-storage-setup"]
     depends_on:
@@ -143,6 +146,7 @@ services:
     env_file:
       - ${APP_RUNTIME_ENV_FILE:-.env}
     environment:
+      OPENROUTER_API_KEY: ""
       RAG_API_TOKEN: ${VICTUS_RAG_API_TOKEN:?VICTUS_RAG_API_TOKEN is required}
     command: ["uv", "run", "--no-sync", "python", "-c", "from src.cli import main; raise SystemExit(main())", "--config", "config/docker.yaml", "serve", "evidence", "--host", "0.0.0.0", "--port", "8080"]
     depends_on:

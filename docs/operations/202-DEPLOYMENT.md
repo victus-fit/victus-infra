@@ -236,3 +236,29 @@ Prefer redeploying a known-good git ref through the deployment workflow.
 Manual rollback on the host should be treated as an emergency operation and
 followed by a repository-backed deployment to restore source-of-truth
 alignment.
+
+### Optional OpenRouter portfolio mode
+
+The agent supports OpenRouter directly without a proxy container. The default
+remains LiteLLM until the new agent image and configuration pass smoke tests.
+
+Set these app runtime secrets/settings in Infisical at `/Hetzner-Server/app`:
+
+- `VICTUS_LLM_PROVIDER=openrouter`
+- `OPENROUTER_API_KEY`: dedicated inference-only key with USD 3 total spending
+  limit and no periodic reset (never commit the value).
+- `OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1214`
+- `OPENROUTER_FALLBACK_MODEL=google/gemini-3.1-flash-lite`
+
+Use an agent image containing the OpenRouter adapter. Test the agent and
+portfolio demo before stopping the legacy gateway. If the key is missing or
+spent, the agent must fail closed rather than fall back to another account.
+The key is masked from the backend, RAG, and one-off database containers by
+explicit Compose environment overrides. A previous compromise requires a clean
+and verified host before installing new credentials.
+
+The legacy deployment remains available for rollback. Do not delete the LLM
+PostgreSQL volume; after a verified cutover, stop the legacy services and
+set `VICTUS_LEGACY_LLM_ENABLED=false` in Infisical app settings to skip LLM
+deploy and review. Keep its credentials for rollback while the old stack is retained.
+The default is true; setting false does not itself stop a running container.

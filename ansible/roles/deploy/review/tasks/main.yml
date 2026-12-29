@@ -5,13 +5,21 @@
   loop: "{{ shared_docker_networks | default([]) }}"
   changed_when: false
 
+- name: Resolve enabled deployment stacks
+  ansible.builtin.set_fact:
+    deploy_review_stacks: >-
+      {{
+        (deploy | dict2items)
+        if (deploy_review_legacy_llm_enabled | default(true) | bool)
+        else (deploy | dict2items | rejectattr('key', 'equalto', 'llm') | list)
+      }}
+
 - name: Check required runtime files exist for all stacks
   ansible.builtin.stat:
     path: "{{ item }}"
   loop: >-
     {{
-      deploy
-      | dict2items
+      deploy_review_stacks
       | map(attribute='value.required_files')
       | select('defined')
       | list
@@ -33,7 +41,8 @@
   vars:
     deploy_review_expected_containers_raw: >-
       {%- set containers = [] -%}
-      {%- for stack in deploy.values() -%}
+      {%- for entry in deploy_review_stacks -%}
+      {%- set stack = entry.value -%}
       {%- set stack_containers = stack.review_containers | default(stack.compose_services | default([])) -%}
       {%- for container in stack_containers -%}
       {%- if container not in containers -%}

@@ -154,6 +154,20 @@ jobs:
           [[ "${REDIS_PASSWORD}" != "change-me" ]] || errors+=("REDIS_PASSWORD must not use local default")
           [[ -n "${TAILSCALE_IPV4}" ]] || errors+=("Missing TAILSCALE_IPV4")
           
+          # Keep the rollback stack enabled by default, validate OpenRouter before switching.
+          llm_provider="${VICTUS_LLM_PROVIDER:-litellm}"
+          legacy_enabled="${VICTUS_LEGACY_LLM_ENABLED:-true}"
+          case "$llm_provider" in
+            litellm) ;;
+            openrouter) [[ -n "${OPENROUTER_API_KEY:-}" ]] || errors+=("Missing OPENROUTER_API_KEY") ;;
+            *) errors+=("Invalid VICTUS_LLM_PROVIDER") ;;
+          esac
+          case "$legacy_enabled" in
+            true) ;;
+            false) [[ "$llm_provider" == openrouter ]] || errors+=("Disabling legacy LLM requires OpenRouter") ;;
+            *) errors+=("Invalid VICTUS_LEGACY_LLM_ENABLED") ;;
+          esac
+
           # LLM secrets
           [[ -n "${LLM_POSTGRES_PASSWORD}" ]] || errors+=("Missing LLM_POSTGRES_PASSWORD")
           [[ "${#LLM_POSTGRES_PASSWORD}" -ge 16 ]] || errors+=("LLM_POSTGRES_PASSWORD must be at least 16 characters")
@@ -425,6 +439,10 @@ jobs:
             LITELLM_PROXY_API_BASE
             LITELLM_PROXY_API_KEY
             LITELLM_KEY
+            VICTUS_LLM_PROVIDER
+            OPENROUTER_API_KEY
+            OPENROUTER_MODEL
+            OPENROUTER_FALLBACK_MODEL
             HF_TOKEN
             OPENAI_API_KEY
             PHOENIX_TRACING_ENABLED
@@ -473,10 +491,12 @@ jobs:
           cd ansible
           ansible-playbook -i /tmp/deploy-hosts.yml playbooks/deploy-observability.yml
           ansible-playbook -i /tmp/deploy-hosts.yml playbooks/deploy.yml
-          ansible-playbook -i /tmp/deploy-hosts.yml playbooks/deploy-llm.yml
+          if [[ "${VICTUS_LEGACY_LLM_ENABLED:-true}" == true ]]; then
+            ansible-playbook -i /tmp/deploy-hosts.yml playbooks/deploy-llm.yml
+          fi
           ansible-playbook -i /tmp/deploy-hosts.yml playbooks/deploy-wiki.yml
           ansible-playbook -i /tmp/deploy-hosts.yml playbooks/deploy-app.yml
-          ansible-playbook -i /tmp/deploy-hosts.yml playbooks/review.yml
+          ansible-playbook -i /tmp/deploy-hosts.yml playbooks/review.yml -e "deploy_review_legacy_llm_enabled=${VICTUS_LEGACY_LLM_ENABLED:-true}"
 
   notify-success:
     name: Notify deployment success
