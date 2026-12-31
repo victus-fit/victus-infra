@@ -38,6 +38,7 @@
   ansible.builtin.slurp:
     path: "{{ deploy_stack.env_path }}"
   register: deploy_app_runtime_env_raw
+  no_log: true
 
 - name: Validate essential application runtime variables
   ansible.builtin.assert:
@@ -74,7 +75,7 @@
 
 - name: Validate rendered application Compose configuration
   ansible.builtin.command:
-    cmd: docker compose --env-file {{ deploy_stack.env_path }} {{ deploy_app_compose_args }} config
+    cmd: docker compose --env-file {{ deploy_stack.env_path }} {{ deploy_app_compose_args }} config --quiet
   changed_when: false
 
 # Keep stopped forensic containers until explicit incident-response cleanup.

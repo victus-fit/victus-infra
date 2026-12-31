@@ -239,10 +239,9 @@ alignment.
 
 ### Optional OpenRouter portfolio mode
 
-The agent supports OpenRouter directly without a proxy container. The default
-remains LiteLLM until the new agent image and configuration pass smoke tests.
+The agent supports OpenRouter directly without a proxy container. LiteLLM remains the default outside production unless explicitly selected otherwise.
 
-Set these app runtime secrets/settings in Infisical at `/Hetzner-Server/app`:
+Store `OPENROUTER_API_KEY` in Infisical at `/Hetzner-Server/app`. The nonsecret production settings may be maintained as GitHub Actions variables on the `production` environment (and take precedence over Infisical):
 
 - `VICTUS_LLM_PROVIDER=openrouter`
 - `OPENROUTER_API_KEY`: dedicated inference-only key with USD 3 total spending
@@ -250,7 +249,7 @@ Set these app runtime secrets/settings in Infisical at `/Hetzner-Server/app`:
 - `OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1214`
 - `OPENROUTER_FALLBACK_MODEL=google/gemini-3.1-flash-lite`
 
-Use an agent image containing the OpenRouter adapter. Test the agent and
+Set `VICTUS_AGENT_IMAGE=ghcr.io/victus-fit/victus-agent:v1.0.2` (or a later verified release). The isolated `deploy_openrouter_only` workflow dispatch checks budget, recreates only agent-chat and agent-mcp, and rolls back on failure. It preserves a root-only backup and does not stop LiteLLM. Test the agent and
 portfolio demo before stopping the legacy gateway. If the key is missing or
 spent, the agent must fail closed rather than fall back to another account.
 The key is masked from the backend, RAG, and one-off database containers by
@@ -259,6 +258,6 @@ and verified host before installing new credentials.
 
 The legacy deployment remains available for rollback. Do not delete the LLM
 PostgreSQL volume; after a verified cutover, stop the legacy services and
-set `VICTUS_LEGACY_LLM_ENABLED=false` in Infisical app settings to skip LLM
+set `VICTUS_LEGACY_LLM_ENABLED=false` in the GitHub production environment (or Infisical app settings if no override exists) to skip LLM
 deploy and review. Keep its credentials for rollback while the old stack is retained.
 The default is true; setting false does not itself stop a running container.
