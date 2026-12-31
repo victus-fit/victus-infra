@@ -7,6 +7,10 @@ on:
         description: Git ref to deploy
         required: true
         default: main
+      validate_openrouter_only:
+        description: Verify OpenRouter key and models without any server deployment
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -23,8 +27,56 @@ env:
   INFISICAL_API_KEYS_SECRET_PATH: /Hetzner-Server/api-keys
 
 jobs:
+  openrouter-preflight:
+    name: Verify OpenRouter budget and models (no deployment)
+    if: ${{ inputs.validate_openrouter_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Pull application secrets from Infisical
+        uses: Infisical/secrets-action@v1.0.10
+        with:
+          method: "oidc"
+          identity-id: "${{ vars.INFISICAL_DEPLOY_ID }}"
+          project-slug: "${{ vars.INFISICAL_PROJECT_SLUG }}"
+          env-slug: "${{ vars.INFISICAL_ENV_SLUG }}"
+          secret-path: "${{ env.INFISICAL_APP_SECRET_PATH }}"
+      - name: Check credit cap and tiny model requests
+        run: |
+          python3 - <<'CHECK'
+          import json, os, urllib.error, urllib.request
+          from decimal import Decimal
+          key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+          if not key:
+              raise SystemExit("Missing OPENROUTER_API_KEY in application secret path")
+          def request(path, data=None):
+              headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+              req = urllib.request.Request("https://openrouter.ai/api/v1/" + path, headers=headers, data=json.dumps(data).encode() if data is not None else None)
+              try:
+                  with urllib.request.urlopen(req, timeout=50) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as exc:
+                  raise SystemExit(f"OpenRouter HTTP {exc.code} at {path}") from None
+          info = request("key")["data"]
+          limit, reset, remaining = info.get("limit"), info.get("limit_reset"), info.get("limit_remaining")
+          print(json.dumps({"limit_usd": limit, "limit_reset": reset, "remaining_usd": remaining}))
+          if limit is None or Decimal(str(limit)) != Decimal("3") or reset is not None or remaining is None or Decimal(str(remaining)) <= Decimal("0.01"):
+              raise SystemExit("Expected USD 3 total, no reset, available credit")
+          for model in ("deepseek/deepseek-v4.1-flash-1214", "google/gemini-3.1-flash-lite"):
+              result = request("chat/completions", {"model":model, "messages":[{"role":"user","content":"Reply only OK."}],"max_tokens":8,"temperature":0,"reasoning":{"effort":"none"},"provider":{"require_parameters":True}})
+              choices=result.get("choices") or []
+              if not choices or not choices[0].get("message", {}).get("content"):
+                  raise SystemExit(f"Missing completion from {model}")
+              print(f"Verified model: {model}")
+          CHECK
+
   validate:
     name: Validate configuration
+    if: ${{ !inputs.validate_openrouter_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production
