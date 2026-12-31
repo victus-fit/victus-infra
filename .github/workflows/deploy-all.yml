@@ -11,6 +11,10 @@ on:
         description: Verify OpenRouter key and models without any server deployment
         type: boolean
         default: false
+      deploy_openrouter_only:
+        description: Deploy and verify only the two agent containers
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -29,7 +33,7 @@ env:
 jobs:
   openrouter-preflight:
     name: Verify OpenRouter budget and models (no deployment)
-    if: ${{ inputs.validate_openrouter_only }}
+    if: ${{ inputs.validate_openrouter_only || inputs.deploy_openrouter_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production
@@ -74,9 +78,55 @@ jobs:
               print(f"Verified model: {model}")
           CHECK
 
+  openrouter-cutover:
+    name: Deploy only Victus agents
+    if: ${{ inputs.deploy_openrouter_only && !inputs.validate_openrouter_only }}
+    needs: openrouter-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pull global secrets from Infisical
+        uses: Infisical/secrets-action@v1.0.10
+        with:
+          method: "oidc"
+          identity-id: "${{ vars.INFISICAL_DEPLOY_ID }}"
+          project-slug: "${{ vars.INFISICAL_PROJECT_SLUG }}"
+          env-slug: "${{ vars.INFISICAL_ENV_SLUG }}"
+          secret-path: "${{ env.INFISICAL_GLOBAL_SECRET_PATH }}"
+      - name: Pull app secrets from Infisical
+        uses: Infisical/secrets-action@v1.0.10
+        with:
+          method: "oidc"
+          identity-id: "${{ vars.INFISICAL_DEPLOY_ID }}"
+          project-slug: "${{ vars.INFISICAL_PROJECT_SLUG }}"
+          env-slug: "${{ vars.INFISICAL_ENV_SLUG }}"
+          secret-path: "${{ env.INFISICAL_APP_SECRET_PATH }}"
+      - name: Deploy through verified SSH host
+        run: |
+          set -euo pipefail
+          : "${PROD_HOST:?}" "${PROD_SSH_PRIVATE_KEY:?}" "${OPENROUTER_API_KEY:?}"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$PROD_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          port="${PROD_SSH_PORT:-22}"
+          ssh-keyscan -T 10 -p "$port" -t ed25519 "$PROD_HOST" 2>/dev/null > ~/.ssh/victus_known_hosts
+          ssh-keygen -lf ~/.ssh/victus_known_hosts | grep -q 'SHA256:0udu3zz2w4ky0U/i3tmc6Xt/YbOKxzqrk0bPD0SpdR4' || { echo 'Production SSH fingerprint mismatch'; exit 1; }
+          opts=(-i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/victus_known_hosts" -o ConnectTimeout=10)
+          target="${DEPLOY_SSH_USER:-carlos}@$PROD_HOST"
+          stage="$(ssh "${opts[@]}" -p "$port" "$target" 'umask 077; mktemp -d /tmp/victus-openrouter.XXXXXX')"
+          [[ "$stage" =~ ^/tmp/victus-openrouter\.[A-Za-z0-9]+$ ]]
+          trap 'ssh "${opts[@]}" -p "$port" "$target" "rm -rf -- $stage" >/dev/null 2>&1 || true' EXIT
+          scp "${opts[@]}" -P "$port" ops/scripts/runtime/cutover-openrouter.sh compose/projects/app/compose.yml "$target:$stage/"
+          printf '%s\n' "$OPENROUTER_API_KEY" | ssh "${opts[@]}" -p "$port" "$target" "sudo -n bash '$stage/cutover-openrouter.sh' '$stage/compose.yml'"
+
   validate:
     name: Validate configuration
-    if: ${{ !inputs.validate_openrouter_only }}
+    if: ${{ !inputs.validate_openrouter_only && !inputs.deploy_openrouter_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production
@@ -170,6 +220,17 @@ jobs:
           project-slug: "${{ vars.INFISICAL_PROJECT_SLUG }}"
           env-slug: "${{ vars.INFISICAL_ENV_SLUG }}"
           secret-path: "${{ env.INFISICAL_API_KEYS_SECRET_PATH }}"
+
+      - name: Apply nonsecret portfolio deployment settings
+        env:
+          PORTFOLIO_PROVIDER: ${{ vars.VICTUS_LLM_PROVIDER }}
+          PORTFOLIO_AGENT_IMAGE: ${{ vars.VICTUS_AGENT_IMAGE }}
+          PORTFOLIO_LEGACY: ${{ vars.VICTUS_LEGACY_LLM_ENABLED }}
+        run: |
+          for pair in VICTUS_LLM_PROVIDER:PORTFOLIO_PROVIDER VICTUS_AGENT_IMAGE:PORTFOLIO_AGENT_IMAGE VICTUS_LEGACY_LLM_ENABLED:PORTFOLIO_LEGACY; do
+            key="${pair%%:*}"; source="${pair#*:}"; value="${!source:-}"
+            if [[ -n "$value" ]]; then printf '%s=%s\n' "$key" "$value" >> "$GITHUB_ENV"; fi
+          done
 
       - name: Assert all required secrets present
         env:
@@ -334,6 +395,17 @@ jobs:
           project-slug: "${{ vars.INFISICAL_PROJECT_SLUG }}"
           env-slug: "${{ vars.INFISICAL_ENV_SLUG }}"
           secret-path: "${{ env.INFISICAL_API_KEYS_SECRET_PATH }}"
+
+      - name: Apply nonsecret portfolio deployment settings
+        env:
+          PORTFOLIO_PROVIDER: ${{ vars.VICTUS_LLM_PROVIDER }}
+          PORTFOLIO_AGENT_IMAGE: ${{ vars.VICTUS_AGENT_IMAGE }}
+          PORTFOLIO_LEGACY: ${{ vars.VICTUS_LEGACY_LLM_ENABLED }}
+        run: |
+          for pair in VICTUS_LLM_PROVIDER:PORTFOLIO_PROVIDER VICTUS_AGENT_IMAGE:PORTFOLIO_AGENT_IMAGE VICTUS_LEGACY_LLM_ENABLED:PORTFOLIO_LEGACY; do
+            key="${pair%%:*}"; source="${pair#*:}"; value="${!source:-}"
+            if [[ -n "$value" ]]; then printf '%s=%s\n' "$key" "$value" >> "$GITHUB_ENV"; fi
+          done
 
       - name: Set up Python
         uses: actions/setup-python@v5
